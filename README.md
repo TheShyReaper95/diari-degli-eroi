@@ -1,9 +1,10 @@
 # Diari degli eroi
 
-Schede dei personaggi come diari, per D&D 5e (2014 e 2024) e per la campagna «Dopo le Sirene». App statica: nessun server, i diari restano sul dispositivo di chi gioca.
+Schede dei personaggi come diari, per D&D 5e (2014 e 2024) e per la campagna «Dopo le Sirene». App statica: i diari restano sul dispositivo di chi gioca, tranne quelli condivisi con il gruppo.
 
 - `js/` interfaccia, regole e lettura dei PDF.
 - `data/` testi SRD italiani (CC-BY-4.0) e materiale per i giocatori della campagna. Fonti e licenze sono elencate nell'app.
+- `js/rete.js` e `js/gruppo.js`: schede condivise con il tavolo del Master su Firebase Realtime Database. Indirizzo e codice del gruppo arrivano solo dal link del Master: non vanno mai scritti in questo repository. `rete.js` è identico a `Programma/rete.mjs` del tavolo.
 - `sorgenti/tools/` gli script che generano `data/`.
 - A ogni nuova versione cambiare `V` in `sw.js`.
 
