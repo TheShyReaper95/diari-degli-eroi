@@ -26,8 +26,10 @@ let tT;function toast(m,undo,html){const t=$('#toast');clearTimeout(tT);
 function untoast(){const t=$('#toast');t.innerHTML='';try{t.hidePopover?.()}catch{}}
 // «Annulla» rimette solo i campi cambiati da quell’azione: nel frattempo può essere arrivato altro dal gruppo
 function act(m,f){const c=C(),id=c.id,snap=smonta(c);const r=f(c,derive(c,DB())),dopo=smonta(c);save();render();const msg=typeof r==='string'?r:m;if(msg)toast(msg,()=>{const o=list.find(x=>x.id===id);if(!o)return;for(const k in dopo)if(dopo[k]===snap[k])delete snap[k];monta(o,snap);save();render()});return r}
-function roll20(n,b,ds){const a=die(20),z=die(20),lo=Math.min(a,z);if(ds)return toast('',null,`<div class="g roll"><small>${e(n)}, con svantaggio</small><span class="row"><b class="num">${lo+b}</b><small>dadi ${a} e ${z}, vale ${lo} ${sg(b)}${lo===1?' · 1 naturale':''}<br>se hai anche un vantaggio: ${a+b}</small></span></div>`);const t=a+b;toast('',null,`<div class="g roll"><small>${e(n)}</small><span class="row"><b class="num">${t}</b><small>dado ${a} ${sg(b)}${a===20?' · 20 naturale':a===1?' · 1 naturale':''}<br>vantaggio ${Math.max(a,z)+b} · svantaggio ${Math.min(a,z)+b}</small></span></div>`)}
-function rollX(n,x){const r=rollExpr(x);if(!r)return toast('Nessun dado da tirare in «'+x+'».');toast('',null,`<div class="g roll"><small>${e(n)}</small><span class="row"><b class="num">${r.tot}</b><small>${e(r.txt)}</small></span></div>`)}
+// il Master vede il tiro se la scheda è collegata al tavolo
+const manda=(n,tot,x,dmg)=>G.tiro(cid,{n,tot,x,...(dmg&&{dmg:1})})?'<br>Lo vede anche il Master.':'';
+function roll20(n,b,ds){const a=die(20),z=die(20),lo=Math.min(a,z),m=manda(n,ds?lo+b:a+b,ds?`dadi ${a} e ${z}, con svantaggio ${sg(b)}`:`dado ${a} ${sg(b)}; vantaggio ${Math.max(a,z)+b}, svantaggio ${lo+b}`);if(ds)return toast('',null,`<div class="g roll"><small>${e(n)}, con svantaggio</small><span class="row"><b class="num">${lo+b}</b><small>dadi ${a} e ${z}, vale ${lo} ${sg(b)}${lo===1?' · 1 naturale':''}<br>se hai anche un vantaggio: ${a+b}${m}</small></span></div>`);const t=a+b;toast('',null,`<div class="g roll"><small>${e(n)}</small><span class="row"><b class="num">${t}</b><small>dado ${a} ${sg(b)}${a===20?' · 20 naturale':a===1?' · 1 naturale':''}<br>vantaggio ${Math.max(a,z)+b} · svantaggio ${Math.min(a,z)+b}${m}</small></span></div>`)}
+function rollX(n,x){const r=rollExpr(x);if(!r)return toast('Nessun dado da tirare in «'+x+'».');toast('',null,`<div class="g roll"><small>${e(n)}</small><span class="row"><b class="num">${r.tot}</b><small>${e(r.txt)}${manda(n,r.tot,r.txt,1)}</small></span></div>`)}
 
 /* testo SRD: poche regole di markdown, sempre dopo l'escape */
 function md(s){const inl=t=>e(t).replace(/\*\*\*(.+?)\*\*\*/g,'<b><i>$1</i></b>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>');
@@ -49,7 +51,7 @@ function render(){const c=C(),y=scrollY;document.title=c?.name?c.name+' · Diari
   if(!c){app.innerHTML=home();return}
   const D=derive(c,DB()),h=cur(c,D);
   app.innerHTML=`<header class="top"><div class="in"><button class="ic" data-a="home" aria-label="Tutti i diari">${I(ic.back)}</button>${c.pic?`<img src="${e(c.pic)}" alt="">`:''}<div style="flex:1"><h1>${e(c.name||'Senza nome')}</h1><p>${e(clsLine(c))}${G.segno(c.id)}</p></div><button class="chip num" data-a="tab" data-v="gioco" aria-label="Punti ferita ${h} su ${D.hpMax}">${h}/${D.hpMax}</button><button class="ic" data-a="menu" aria-label="Altre azioni">${I(ic.more)}</button></div></header>
-  <main id="main" class="wrap">${{gioco:vPlay,scheda:vSheet,magia:vMagic,zaino:vBag,diario:vLog}[tab](c,D)}</main>
+  <main id="main" class="wrap">${sir(c)?G.posta(c.id):''}${{gioco:vPlay,scheda:vSheet,magia:vMagic,zaino:vBag,diario:vLog}[tab](c,D)}</main>
   <nav aria-label="Sezioni">${TABS.map(([k,n,i])=>`<button data-a="tab" data-v="${k}"${k===tab?' aria-current="page"':''}>${I(i,25)}${k==='magia'&&sir(c)?'Regole':n}</button>`).join('')}</nav>`;
   scrollTo(0,y)}
 const clsLine=c=>sir(c)?SI.line(c,db.sirene):[c.species,c.classes.filter(k=>k.name).map(k=>`${k.name} ${k.l}`).join(' / ')].filter(Boolean).join(' · ')||'Scheda da compilare';
@@ -105,7 +107,7 @@ function vBag(c,D){if(sir(c))return SI.bag(c,D);const p=Math.min(100,D.kg/D.cap*
 const ilist=c=>[...c.inv].filter(i=>norm(i.n).includes(norm(iq))).sort((a,b)=>(b.eq?1:0)-(a.eq?1:0)).map(i=>`<div class="li"><button class="g" data-a="it" data-v="${i.id}"><b>${e(i.n||'Oggetto')}${+i.bon?' '+sg(+i.bon):''}</b><small>${[i.eq?(i.w||i.a?'Equipaggiato':'Indossato'):'',i.att?'in sintonia':'',i.kg?String(Math.round(i.kg*i.q*100)/100).replace('.',',')+' kg':'',i.note?e(i.note.slice(0,60)):''].filter(Boolean).join(' · ')}</small></button>${stepr('qty',i.id,i.q,e(i.n))}</div>`).join('')||'<p class="mute">Ancora niente. Aggiungi oggetti dal catalogo o scrivi i tuoi.</p>';
 const fdate=t=>new Date(t).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});
 function vLog(c){const B=[['traits','Tratti caratteriali'],['ideals','Ideali'],['bonds','Legami'],['flaws','Difetti'],['look','Aspetto'],['story','Storia'],['allies','Alleati e organizzazioni'],['notes','Appunti']];
-  return`<div class="cols"><section><div class="hd"><h2>Pagine del diario</h2><button class="b p s" data-a="lognew">Scrivi</button></div>${[...c.log].sort((a,b)=>b.t-a.t).map(l=>`<button class="entry" style="width:100%;text-align:left" data-a="log" data-v="${l.id}"><time>${fdate(l.t)}</time><h3>${e(l.title||'Senza titolo')}</h3><div class="md">${e(l.x)}</div></button>`).join('')||'<p class="mute">Nessuna pagina. Dopo la sessione scrivi cosa è successo, chi avete incontrato e cosa avete promesso.</p>'}</section>
+  return`<div class="cols"><div class="stk">${sir(c)?G.messaggi(c.id):''}<section><div class="hd"><h2>Pagine del diario</h2><button class="b p s" data-a="lognew">Scrivi</button></div>${[...c.log].sort((a,b)=>b.t-a.t).map(l=>`<button class="entry" style="width:100%;text-align:left" data-a="log" data-v="${l.id}"><time>${fdate(l.t)}</time><h3>${e(l.title||'Senza titolo')}</h3><div class="md">${e(l.x)}</div></button>`).join('')||'<p class="mute">Nessuna pagina. Dopo la sessione scrivi cosa è successo, chi avete incontrato e cosa avete promesso.</p>'}</section></div>
   ${sir(c)?`<div class="stk">${SI.who(c)}</div>`:`<section><h2>Chi sono</h2><div class="stk" style="gap:12px">${B.map(([k,n])=>`<label for="b-${k}">${n}<textarea id="b-${k}" data-b="bio.${k}">${e(c.bio[k])}</textarea></label>`).join('')}</div></section>`}</div>`}
 
 /* moduli */
@@ -215,7 +217,7 @@ const A={
   color(v){C().color=+v;paint()},clsadd(){C().classes.push({id:uid(),name:'',sub:'',l:1});paint()},clsdel(v){C().classes.splice(+v,1);paint()},
   esave(v){const c=C();c.saves=c.saves.includes(v)?c.saves.filter(x=>x!==v):[...c.saves,v];save();paint()},eskill(v){const c=C(),n=c.sk[v]||0;c.sk[v]=n>=2?0:n===1?2:1;if(!c.sk[v])delete c.sk[v];save();paint()}};
 const SI=Sirene({e,I,ic,pips,stepr,fld,nf,C,DB,act,save,paint,render,toast,open,close,md,info,life,bind,by,alTavolo:id=>G.alTavolo(id)});Object.assign(A,SI.A);
-const G=Gruppo({e,DBS:()=>db,lista:()=>list,trova:id=>list.find(c=>c.id===id),salvaLista:scrivi,aggiungi(c){list.push(c);scrivi()},render,paint,toast,open,close,riga:c=>clsLine(c),aperto:()=>dlg.open?dr:null,
+const G=Gruppo({e,I,ic,DBS:()=>db,lista:()=>list,trova:id=>list.find(c=>c.id===id),salvaLista:scrivi,aggiungi(c){list.push(c);scrivi()},render,paint,toast,open,close,riga:c=>clsLine(c),aperto:()=>dlg.open?dr:null,
   prova(c){const D=derive(c,db.sirene);SI.play(c,D);SI.bag(c,D);clsLine(c)}});Object.assign(A,G.A);
 document.addEventListener('click',x=>{const b=x.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f)f(b.dataset.v,b.dataset.i,b.dataset)});
 document.addEventListener('input',x=>{const t=x.target,b=t.dataset.b;
