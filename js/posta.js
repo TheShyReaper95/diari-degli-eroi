@@ -5,7 +5,7 @@
 //                      /chiavi/<scheda>/<disp>      {k: chiave pubblica, n: «Telefono»}
 //                      /giu/<scheda>/<messaggio>    {r: revisione, per: {<disp>: {i,c}}}   dal tavolo al giocatore
 //                      /su/<scheda>/<busta>         {d: disp, i, c}                         dal giocatore al tavolo
-// Chi ha il link vede che è partito qualcosa, non che cosa dice: ogni busta si apre solo con la chiave di chi la riceve
+// Sull'archivio vero questi rami stanno nella stanza della scheda (stanze.js), chiusa agli altri. In più ogni busta si apre solo con la chiave di chi la riceve
 // o di chi la manda (ECDH P-256 + AES-GCM), e per lo stesso motivo nessun altro può scriverne una che sembri vera.
 const te=new TextEncoder,td=new TextDecoder,C=globalThis.crypto;
 const a64=b=>{let s='';for(const x of new Uint8Array(b))s+=String.fromCharCode(x);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};

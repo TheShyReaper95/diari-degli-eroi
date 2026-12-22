@@ -1,10 +1,10 @@
 // Chat privata con il Master, e quello che manda sul telefono: documenti, riassunti, segreti, morsi, votazioni e suoni. E i tiri che partono da qui.
-// I testi restano su questo dispositivo, fuori dalla scheda condivisa: la scheda la legge tutto il gruppo, questi no.
+// I testi restano su questo dispositivo, fuori dalla scheda condivisa.
 import{Posta,nuovaChiave,nuovoId,impronta,quando,chiudi,apri,doveGiu,doveSu,cifrabile,PUB,IDP}from'./posta.js';
 import{suona,SUONO}from'./suoni.js';
 const KEY='diari.posta',TIENI=60,TIENICHAT=150,TIENISUOI=200; // il tavolo ne tiene meno, così niente di già letto torna nuovo
 const testo=(v,n)=>typeof v==='string'?v.slice(0,n):'';
-export default function(k){const{e,I,ic,lista,trova,dentro,collegata,pagina,toast,untoast,open,close,paint,mostra}=k;
+export default function(k){const{riprovaGruppo,e,I,ic,lista,trova,dentro,collegata,pagina,toast,untoast,open,close,paint,mostra}=k;
 let P={},posta=null,gruppo='',cifre='';
 const carica=()=>{try{const x=JSON.parse(localStorage.getItem(KEY)||'{}');P=x&&typeof x==='object'?x:{}}catch{P={}}P.gruppi??={}};
 const salva=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch{}};
@@ -15,15 +15,15 @@ const Q=()=>P.gruppi[gruppo]??={tav:'',msg:{},coda:[]};
 const dispositivo=()=>/iPad|Tablet/i.test(navigator.userAgent)?'Tablet':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'Telefono':'PC';
 const mie=()=>lista().filter(c=>c.ed==='sirene'&&dentro(c.id));
 
-function accendi(g){posta?.chiudi();posta=null;gruppo=g?.code||'';if(!g||!cifrabile())return;posta=new Posta({db:g.db,code:g.code,cambia:p=>{if(p)appena=true;giro()}});posta.apri()}
+function accendi(g,opz){posta?.chiudi();posta=null;gruppo=g?.code||'';if(!g||!cifrabile())return;posta=new Posta({...opz,db:g.db,code:g.code,cambia:p=>{if(p)appena=true;giro()}});posta.apri()}
 // un suono vale solo se arriva adesso: quelli già lì quando ci si collega non si sentono
 let appena=false;const uditi=new Set();
 // Un giro alla volta: chiavi, messaggi arrivati, risposte da mandare.
 let corre=false,ancora=false;
 async function giro(){if(corre){ancora=true;return}corre=true;try{do{ancora=false;await unGiro()}while(ancora)}catch(x){console.error('Posta',x)}finally{corre=false}}
+async function chiave(){if(!P.io){const io=await nuovaChiave();carica();P.io??={id:nuovoId(),...io};salva()}cifre||=await impronta(P.io.k);return P.io}
 async function unGiro(){const p=posta,cod=gruppo;if(!p?.pronta)return;const vecchi=appena;appena=false;
-  if(!P.io){const io=await nuovaChiave();carica();P.io??={id:nuovoId(),...io};salva()}
-  cifre||=await impronta(P.io.k);if(p!==posta)return;const q=Q(),io=P.io,tav=p.leggi('tavolo','k');
+  await chiave();if(p!==posta)return;const q=Q(),io=P.io,tav=p.leggi('tavolo','k');
   // v 2 = tavolo che sa ricevere la chat: a uno più vecchio i messaggi andrebbero persi
   const v=+p.leggi('tavolo','v')||0;if((q.v||0)!==v){q.v=v;salva();mostra()}
   if(PUB.test(tav)){if(!q.tav){q.tav=tav;salva()}const nuova=tav===q.tav?'':tav;if((q.nuova||'')!==nuova){q.nuova=nuova;salva();mostra()}}
@@ -101,10 +101,13 @@ const A={
   m_dico(id,m){const o=Q().msg[id]?.[m];if(!o||!sidice(id,m))return;o.detto=1;salva();manda(id,{k:'dico',m});paint();toast('Il Master lo sa. Ora tocca a te: dillo al gruppo.')},
   m_suoni(){const q=Q();q.muto=!q.muto;salva();paint()},
   m_tiri(){const q=Q();q.zitto=!q.zitto;salva();paint()},
-  m_chiave(){const q=Q();if(q.nuova){q.tav=q.nuova;q.nuova='';salva();paint();giro()}}};
-return{A,accendi,cambiato:()=>giro(),riprova:()=>posta?.riprova(),
-  via(id){for(const x of['chiavi','giu','su'])posta?.togli([x,id])},
-  // un tiro interessa adesso o mai più: senza rete non si mette in coda
+  m_chiave(){const q=Q();if(q.nuova){q.tav=q.nuova;q.nuova='';salva();paint();giro();riprovaGruppo()}}};
+return{A,accendi,
+  // per chiedere una scheda al tavolo: la chiave di questo dispositivo, il suo nome e la chiave del tavolo, se è quella di sempre
+  io:chiave,dispositivo,codice:()=>cifre,
+  tavolo(k){const q=Q();if(!PUB.test(k||''))return'';if(!q.tav){q.tav=k;salva()}if(q.tav===k){if(q.nuova){q.nuova='';salva()}return k}if(q.nuova!==k){q.nuova=k;salva()}return''},
+  cambiato:()=>giro(),riprova:()=>posta?.riprova(),
+    // un tiro interessa adesso o mai più: senza rete non si mette in coda
   tiro(id,o){const q=gruppo&&Q();if(!q||!posta?.pronta||!q.tav||q.nuova||q.zitto||!P.io||!collegata(id))return false;const p=posta,s=nuovoId();
     chiudi(P.io,q.tav,{k:'tiro',...o},doveSu(id,s,P.io.id)).then(b=>p.metti(['su',id,s],{d:P.io.id,...b}));return true},
   striscia(id){const n=(id?[id]:mie().map(c=>c.id)).reduce((a,x)=>a+daLeggere(x).length,0);if(!n)return'';
