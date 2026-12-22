@@ -19,11 +19,13 @@ addEventListener('pagehide',save);document.addEventListener('visibilitychange',(
 addEventListener('storage',x=>{if(x.key===KEY&&!dlg.open){load();render()}});
 
 /* avvisi e dadi */
-let tT;function toast(m,undo,html){const t=$('#toast');clearTimeout(tT);
+// con una finestra aperta il resto della pagina non riceve tocchi: l'avviso ci va dentro, così «Leggi» e «Annulla» funzionano
+const TO=$('#toast'),appoggia=()=>{const q=dlg.open?dlg:document.body;if(TO.parentNode!==q)q.append(TO);try{if(TO.innerHTML&&TO.showPopover&&!TO.matches(':popover-open')){TO.popover='manual';TO.showPopover()}}catch{}};
+let tT;function toast(m,undo,html){const t=TO;clearTimeout(tT);
   t.innerHTML=`<div>${html||`<span class="g">${e(m)}</span>`}${undo?'<button data-a="undo">Annulla</button>':''}<button data-a="untoast" aria-label="Chiudi avviso">${I(ic.x,20)}</button></div>`;
-  t._u=undo;try{if(t.showPopover){t.popover='manual';if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}}catch{}
+  t._u=undo;try{if(t.matches(':popover-open'))t.hidePopover()}catch{}appoggia();
   tT=setTimeout(untoast,html?9000:6500)}
-function untoast(){const t=$('#toast');t.innerHTML='';try{t.hidePopover?.()}catch{}}
+function untoast(){const t=TO;t.innerHTML='';try{t.hidePopover?.()}catch{}}
 // «Annulla» rimette solo i campi cambiati da quell’azione: nel frattempo può essere arrivato altro dal gruppo
 function act(m,f){const c=C(),id=c.id,snap=smonta(c);const r=f(c,derive(c,DB())),dopo=smonta(c);save();render();const msg=typeof r==='string'?r:m;if(msg)toast(msg,()=>{const o=list.find(x=>x.id===id);if(!o)return;for(const k in dopo)if(dopo[k]===snap[k])delete snap[k];monta(o,snap);save();render()});return r}
 // il Master vede il tiro se la scheda è collegata al tavolo
@@ -40,10 +42,10 @@ function md(s){const inl=t=>e(t).replace(/\*\*\*(.+?)\*\*\*/g,'<b><i>$1</i></b>'
     return`<p>${inl(p).replace(/\n/g,'<br>')}</p>`}).join('')+'</div>'}
 
 /* finestre */
-function open(f,o={}){dr=f;dopt=o;paint();if(!dlg.open)dlg.showModal();dlg.querySelector('.db').scrollTop=0;if(o.focus)dlg.querySelector(o.focus)?.focus()}
-function paint(){if(!dr)return;const y=dlg.querySelector('.db')?.scrollTop||0,[t,b]=dr();dlg.className=dopt.big?'big':'';dlg.innerHTML=`<div class="dh"><h2 id="dlgt">${t}</h2><button class="ic" data-a="close" aria-label="Chiudi">${I(ic.x)}</button></div><div class="db">${b}</div>`;dlg.querySelector('.db').scrollTop=y}
+function open(f,o={}){dr=f;dopt=o;paint();if(!dlg.open){dlg.showModal();appoggia()}dlg.querySelector('.db').scrollTop=0;if(o.focus)dlg.querySelector(o.focus)?.focus()}
+function paint(){if(!dr)return;const y=dlg.querySelector('.db')?.scrollTop||0,[t,b]=dr();dlg.className=dopt.big?'big':'';dlg.innerHTML=`<div class="dh"><h2 id="dlgt">${t}</h2><button class="ic" data-a="close" aria-label="Chiudi">${I(ic.x)}</button></div><div class="db">${b}</div>`;dlg.querySelector('.db').scrollTop=y;if(dlg.open)appoggia()}
 function close(){if(dlg.open)dlg.close()}
-dlg.addEventListener('close',()=>{const f=dopt.done;dr=null;dopt={};dlg.innerHTML='';save();f?.();render()});
+dlg.addEventListener('close',()=>{const f=dopt.done;dr=null;dopt={};dlg.innerHTML='';appoggia();save();f?.();render()});
 dlg.addEventListener('click',x=>{if(x.target===dlg)close()});
 
 /* pagine */
@@ -107,7 +109,10 @@ function vBag(c,D){if(sir(c))return SI.bag(c,D);const p=Math.min(100,D.kg/D.cap*
 const ilist=c=>[...c.inv].filter(i=>norm(i.n).includes(norm(iq))).sort((a,b)=>(b.eq?1:0)-(a.eq?1:0)).map(i=>`<div class="li"><button class="g" data-a="it" data-v="${i.id}"><b>${e(i.n||'Oggetto')}${+i.bon?' '+sg(+i.bon):''}</b><small>${[i.eq?(i.w||i.a?'Equipaggiato':'Indossato'):'',i.att?'in sintonia':'',i.kg?String(Math.round(i.kg*i.q*100)/100).replace('.',',')+' kg':'',i.note?e(i.note.slice(0,60)):''].filter(Boolean).join(' · ')}</small></button>${stepr('qty',i.id,i.q,e(i.n))}</div>`).join('')||'<p class="mute">Ancora niente. Aggiungi oggetti dal catalogo o scrivi i tuoi.</p>';
 const fdate=t=>new Date(t).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});
 function vLog(c){const B=[['traits','Tratti caratteriali'],['ideals','Ideali'],['bonds','Legami'],['flaws','Difetti'],['look','Aspetto'],['story','Storia'],['allies','Alleati e organizzazioni'],['notes','Appunti']];
-  return`<div class="cols"><div class="stk">${sir(c)?G.messaggi(c.id):''}<section><div class="hd"><h2>Pagine del diario</h2><button class="b p s" data-a="lognew">Scrivi</button></div>${[...c.log].sort((a,b)=>b.t-a.t).map(l=>`<button class="entry" style="width:100%;text-align:left" data-a="log" data-v="${l.id}"><time>${fdate(l.t)}</time><h3>${e(l.title||'Senza titolo')}</h3><div class="md">${e(l.x)}</div></button>`).join('')||'<p class="mute">Nessuna pagina. Dopo la sessione scrivi cosa è successo, chi avete incontrato e cosa avete promesso.</p>'}</section></div>
+  // le pagine scritte dal Master con il vecchio riepilogo (id r + busta) stanno fra le sessioni
+  const riga=l=>({t:l.t,h:`<button class="entry" style="width:100%;text-align:left" data-a="log" data-v="${l.id}"><time>${fdate(l.t)}</time><h3>${e(l.title||'Senza titolo')}</h3><div class="md">${e(l.x)}</div></button>`}),mie=c.log.filter(l=>!sir(c)||!/^r[0-9a-z]{9}[\w-]{8}$/.test(l.id)),pagine=l=>l.sort((a,b)=>b.t-a.t).map(x=>x.h).join('');
+  const sess=sir(c)?[...G.sessioni(c.id),...c.log.filter(l=>!mie.includes(l)).map(riga)]:[];
+  return`<div class="cols"><div class="stk">${sir(c)?G.soloTu(c.id):''}<section><div class="hd"><h2>${sir(c)?'I miei appunti':'Pagine del diario'}</h2><button class="b p s" data-a="lognew">Scrivi</button></div>${G.dentro(c.id)?'<p class="mute small">Li può leggere chi ha il link del gruppo, Master compreso.</p>':''}${pagine(mie.map(riga))||'<p class="mute">Nessuna pagina. Dopo la sessione scrivi cosa è successo, chi avete incontrato e cosa avete promesso.</p>'}</section>${sir(c)?`${G.privati(c.id)}<section><h2>Le sessioni</h2>${pagine(sess)||'<p class="mute">Qui arrivano i riassunti che ti manda il Master, scritti per il tuo personaggio.</p>'}</section>${G.messaggi(c.id)}`:''}</div>
   ${sir(c)?`<div class="stk">${SI.who(c)}</div>`:`<section><h2>Chi sono</h2><div class="stk" style="gap:12px">${B.map(([k,n])=>`<label for="b-${k}">${n}<textarea id="b-${k}" data-b="bio.${k}">${e(c.bio[k])}</textarea></label>`).join('')}</div></section>`}</div>`}
 
 /* moduli */
@@ -183,7 +188,7 @@ const amt=()=>{const n=Math.floor(Math.abs(+$('#hpn')?.value||0));if(!n)toast('S
 const rm=(l,id,m)=>{close();act(m,c=>{c[l]=c[l].filter(x=>x.id!==id)})};
 const mk=(l,o,f)=>{const x={id:uid(),...o};C()[l].push(x);save();open(f(x.id),{focus:'input:not([type=checkbox]):not([type=date])',done(){const k=C();if(k&&!(x.n||x.title||x.x)){k[l]=k[l].filter(y=>y.id!==x.id);save()}}})};
 const A={
-  home(){cid=null;go('gioco')},openc(v){cid=v;seg='miei';fcl=null;go('gioco')},tab(v){go(v)},close,untoast,undo(){const u=$('#toast')._u;untoast();u?.()},
+  home(){cid=null;go('gioco')},openc(v){cid=v;seg='miei';fcl=null;go('gioco')},tab(v){go(v)},close,untoast,undo(){const u=TO._u;untoast();u?.()},
   new(){open(newDlg)},
   s_ready(){open(SI.readyDlg(db.sirene))},s_pro(v){close();const c=SI.pronto(blank('sirene'),db.sirene,db.sirene.pronti[v]);c.color=list.length%6;list.push(c);cid=c.id;save();go('scheda');toast(`Il diario di ${c.name} è pronto.`)},
   s_pick(v){const g=read[v];g.c.color=list.length%6;list.push(g.c);cid=g.c.id;save();go('scheda');open(SI.editor(g.note),{big:1})},
@@ -217,7 +222,7 @@ const A={
   color(v){C().color=+v;paint()},clsadd(){C().classes.push({id:uid(),name:'',sub:'',l:1});paint()},clsdel(v){C().classes.splice(+v,1);paint()},
   esave(v){const c=C();c.saves=c.saves.includes(v)?c.saves.filter(x=>x!==v):[...c.saves,v];save();paint()},eskill(v){const c=C(),n=c.sk[v]||0;c.sk[v]=n>=2?0:n===1?2:1;if(!c.sk[v])delete c.sk[v];save();paint()}};
 const SI=Sirene({e,I,ic,pips,stepr,fld,nf,C,DB,act,save,paint,render,toast,open,close,md,info,life,bind,by,alTavolo:id=>G.alTavolo(id)});Object.assign(A,SI.A);
-const G=Gruppo({e,I,ic,DBS:()=>db,lista:()=>list,trova:id=>list.find(c=>c.id===id),salvaLista:scrivi,aggiungi(c){list.push(c);scrivi()},render,paint,toast,open,close,riga:c=>clsLine(c),aperto:()=>dlg.open?dr:null,
+const G=Gruppo({e,I,ic,DBS:()=>db,lista:()=>list,trova:id=>list.find(c=>c.id===id),salvaLista:scrivi,aggiungi(c){list.push(c);scrivi()},render,paint,toast,untoast,open,close,riga:c=>clsLine(c),aperto:()=>dlg.open?dr:null,
   prova(c){const D=derive(c,db.sirene);SI.play(c,D);SI.bag(c,D);clsLine(c)}});Object.assign(A,G.A);
 document.addEventListener('click',x=>{const b=x.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f)f(b.dataset.v,b.dataset.i,b.dataset)});
 document.addEventListener('input',x=>{const t=x.target,b=t.dataset.b;
