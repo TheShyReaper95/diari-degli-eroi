@@ -1,5 +1,7 @@
 import{AB,SK,EDS,norm,sg,uid,blank,repair,level,derive,cur,damage,heal,shortRest,longRest,die,rollExpr,mod}from'./rules.js';
 import Sirene from'./sirene.js';
+import Gruppo from'./gruppo.js';
+import{smonta,monta}from'./rete.js';
 const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg'),KEY='diari.v1';
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I=(p,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -10,7 +12,8 @@ const sir=c=>c?.ed==='sirene',DB=()=>db[C()?.ed||'2014'],C=()=>list.find(c=>c.id
 
 /* memoria */
 function load(){try{list=JSON.parse(localStorage.getItem(KEY)||'[]').map(repair)}catch(x){try{const raw=localStorage.getItem(KEY);if(raw)localStorage.setItem(KEY+'.guasto',raw)}catch{}list=[]}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(list));memOnly=false}catch(x){if(!memOnly)toast('Non riesco a salvare su questo dispositivo. Esporta un backup prima di chiudere.');memOnly=true}}
+function scrivi(){try{localStorage.setItem(KEY,JSON.stringify(list));memOnly=false}catch(x){if(!memOnly)toast('Non riesco a salvare su questo dispositivo. Esporta un backup prima di chiudere.');memOnly=true}}
+function save(){scrivi();G.tocca()}
 let sT;const saveSoon=()=>{clearTimeout(sT);sT=setTimeout(save,250)};
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>document.hidden&&save());
 addEventListener('storage',x=>{if(x.key===KEY&&!dlg.open){load();render()}});
@@ -21,7 +24,8 @@ let tT;function toast(m,undo,html){const t=$('#toast');clearTimeout(tT);
   t._u=undo;try{if(t.showPopover){t.popover='manual';if(t.matches(':popover-open'))t.hidePopover();t.showPopover()}}catch{}
   tT=setTimeout(untoast,html?9000:6500)}
 function untoast(){const t=$('#toast');t.innerHTML='';try{t.hidePopover?.()}catch{}}
-function act(m,f){const c=C(),snap=JSON.stringify(c);const r=f(c,derive(c,DB()));save();render();const msg=typeof r==='string'?r:m;if(msg)toast(msg,()=>{list=list.map(x=>x.id===c.id?JSON.parse(snap):x);save();render()});return r}
+// «Annulla» rimette solo i campi cambiati da quell’azione: nel frattempo può essere arrivato altro dal gruppo
+function act(m,f){const c=C(),id=c.id,snap=smonta(c);const r=f(c,derive(c,DB())),dopo=smonta(c);save();render();const msg=typeof r==='string'?r:m;if(msg)toast(msg,()=>{const o=list.find(x=>x.id===id);if(!o)return;for(const k in dopo)if(dopo[k]===snap[k])delete snap[k];monta(o,snap);save();render()});return r}
 function roll20(n,b,ds){const a=die(20),z=die(20),lo=Math.min(a,z);if(ds)return toast('',null,`<div class="g roll"><small>${e(n)}, con svantaggio</small><span class="row"><b class="num">${lo+b}</b><small>dadi ${a} e ${z}, vale ${lo} ${sg(b)}${lo===1?' · 1 naturale':''}<br>se hai anche un vantaggio: ${a+b}</small></span></div>`);const t=a+b;toast('',null,`<div class="g roll"><small>${e(n)}</small><span class="row"><b class="num">${t}</b><small>dado ${a} ${sg(b)}${a===20?' · 20 naturale':a===1?' · 1 naturale':''}<br>vantaggio ${Math.max(a,z)+b} · svantaggio ${Math.min(a,z)+b}</small></span></div>`)}
 function rollX(n,x){const r=rollExpr(x);if(!r)return toast('Nessun dado da tirare in «'+x+'».');toast('',null,`<div class="g roll"><small>${e(n)}</small><span class="row"><b class="num">${r.tot}</b><small>${e(r.txt)}</small></span></div>`)}
 
@@ -44,7 +48,7 @@ dlg.addEventListener('click',x=>{if(x.target===dlg)close()});
 function render(){const c=C(),y=scrollY;document.title=c?.name?c.name+' · Diari degli eroi':'Diari degli eroi';
   if(!c){app.innerHTML=home();return}
   const D=derive(c,DB()),h=cur(c,D);
-  app.innerHTML=`<header class="top"><div class="in"><button class="ic" data-a="home" aria-label="Tutti i diari">${I(ic.back)}</button>${c.pic?`<img src="${e(c.pic)}" alt="">`:''}<div style="flex:1"><h1>${e(c.name||'Senza nome')}</h1><p>${e(clsLine(c))}</p></div><button class="chip num" data-a="tab" data-v="gioco" aria-label="Punti ferita ${h} su ${D.hpMax}">${h}/${D.hpMax}</button><button class="ic" data-a="menu" aria-label="Altre azioni">${I(ic.more)}</button></div></header>
+  app.innerHTML=`<header class="top"><div class="in"><button class="ic" data-a="home" aria-label="Tutti i diari">${I(ic.back)}</button>${c.pic?`<img src="${e(c.pic)}" alt="">`:''}<div style="flex:1"><h1>${e(c.name||'Senza nome')}</h1><p>${e(clsLine(c))}${G.segno(c.id)}</p></div><button class="chip num" data-a="tab" data-v="gioco" aria-label="Punti ferita ${h} su ${D.hpMax}">${h}/${D.hpMax}</button><button class="ic" data-a="menu" aria-label="Altre azioni">${I(ic.more)}</button></div></header>
   <main id="main" class="wrap">${{gioco:vPlay,scheda:vSheet,magia:vMagic,zaino:vBag,diario:vLog}[tab](c,D)}</main>
   <nav aria-label="Sezioni">${TABS.map(([k,n,i])=>`<button data-a="tab" data-v="${k}"${k===tab?' aria-current="page"':''}>${I(i,25)}${k==='magia'&&sir(c)?'Regole':n}</button>`).join('')}</nav>`;
   scrollTo(0,y)}
@@ -52,8 +56,8 @@ const clsLine=c=>sir(c)?SI.line(c,db.sirene):[c.species,c.classes.filter(k=>k.na
 function home(){
   const books=list.map(c=>{const D=derive(c,db[c.ed]);return`<button class="book k${c.color%6}" style="--rb:${['#19a39b','#e25c77','#e9c46a','#f2a65a','#7ad0c0','#f08bb4'][c.color%6]}" data-a="openc" data-v="${c.id}">${c.pic?`<img src="${e(c.pic)}" alt="">`:''}<b>${e(c.name||'Senza nome')}</b><span>${e(clsLine(c))}</span><span class="hp num">${cur(c,D)}/${D.hpMax} PF</span></button>`}).join('');
   return`<header class="cover"><div style="max-width:1028px;margin:0 auto"><h1 style="font-size:clamp(40px,9vw,58px)">Diari degli eroi</h1><p>Ogni personaggio ha il suo diario: scheda, magie, zaino e ricordi, sempre in tasca. Per D&amp;D e per «Dopo le Sirene».</p><div class="row" style="margin-top:18px"><button class="b p" data-a="pdf">Carica un PDF</button><button class="b" data-a="new">Compila a mano</button></div></div></header>
-  <main class="wrap">${list.length?`<div class="shelf">${books}</div>`:`<div class="empty"><div class="book k0" style="--rb:#19a39b"><b>Il primo diario</b><span>In attesa di un eroe</span></div><p>Lo scaffale è vuoto. Carica il PDF della scheda e l’app compila quello che riesce a leggere, oppure parti da zero.</p><button class="b t" data-a="demo">Prova con un personaggio di esempio</button></div>`}
-  <div class="stk" style="margin-top:38px;max-width:640px"><p class="mute">I diari restano su questo dispositivo e nessun altro li vede. Fai un backup ogni tanto: se cancelli i dati del browser, spariscono.</p><div class="row">${list.length?'<button class="b s" data-a="expall">Salva un backup</button>':''}<button class="b s" data-a="imp">Apri un backup</button><button class="b s" data-a="credits">Fonti e licenze</button></div></div></main>`}
+  <main class="wrap">${G.striscia()}${list.length?`<div class="shelf">${books}</div>`:`<div class="empty"><div class="book k0" style="--rb:#19a39b"><b>Il primo diario</b><span>In attesa di un eroe</span></div><p>Lo scaffale è vuoto. Carica il PDF della scheda e l’app compila quello che riesce a leggere, oppure parti da zero.</p><button class="b t" data-a="demo">Prova con un personaggio di esempio</button></div>`}
+  <div class="stk" style="margin-top:38px;max-width:640px"><p class="mute">${list.some(c=>G.dentro(c.id))?'I diari condivisi li vede chi ha il link del gruppo. Gli altri restano su questo dispositivo.':'I diari restano su questo dispositivo e nessun altro li vede.'} Fai un backup ogni tanto: se cancelli i dati del browser, spariscono.</p><div class="row">${list.length?'<button class="b s" data-a="expall">Salva un backup</button>':''}<button class="b s" data-a="imp">Apri un backup</button><button class="b s" data-a="credits">Fonti e licenze</button></div></div></main>`}
 
 const pips=(max,used,a,v,k='')=>`<div class="pips">${Array.from({length:max},(_,i)=>`<button class="pip ${k} ${i<max-used?'':'u'}" data-a="${a}" data-v="${v}" data-i="${i}" aria-label="${i<max-used?'Disponibile, segna come usato':'Usato, ripristina'}"><i></i></button>`).join('')}</div>`;
 const stepr=(a,v,n,lab)=>`<div class="step"><button data-a="${a}" data-v="${v}" data-i="-1" aria-label="${lab}: meno">−</button><b class="num">${n}</b><button data-a="${a}" data-v="${v}" data-i="1" aria-label="${lab}: più">+</button></div>`;
@@ -185,7 +189,7 @@ const A={
   pdf(){$('#fpdf').click()},imp(){$('#fjson').click()},pic(){$('#fpic').click()},unpic(){C().pic='';paint()},demo(){const c=demo();list.push(c);cid=c.id;save();go('gioco')},credits(){open(credDlg)},menu(){open(menuDlg)},edit(){open(sir(C())?SI.editor():editor(),{big:1})},
   expall(){out(`diari-${today()}.json`,JSON.stringify({diari:list}))},exp1(){out(`${norm(C().name)||'diario'}-${today()}.json`,JSON.stringify({diari:[C()]}))},copy(){navigator.clipboard.writeText($('#cp').value).then(()=>toast('Copiato.'),()=>$('#cp').select())},
   dup(){const c=JSON.parse(JSON.stringify(C()));c.id=uid();c.name+=' (copia)';list.push(c);cid=c.id;close();toast('Diario duplicato.')},
-  delc(){const c=C(),i=list.indexOf(c);close();list=list.filter(x=>x!==c);cid=null;save();go('gioco');toast(`${c.name||'Il diario'} è stato eliminato.`,()=>{list.splice(i,0,c);save();render()})},
+  delc(){const c=C(),i=list.indexOf(c);close();const nel=G.dentro(c.id);G.via(c.id);list=list.filter(x=>x!==c);cid=null;save();go('gioco');toast(`${c.name||'Il diario'} è stato eliminato${nel?' da questo dispositivo, ma resta nel gruppo':''}.`,()=>{list.splice(i,0,c);save();render()})},
   dmg(){const n=amt();if(n)act('',(c,D)=>{const r=damage(c,D,n);return r.dead?`${n} danni in un colpo solo: il personaggio muore.`:r.down?`${n} danni: sei a terra.${r.lost?' Perdi la concentrazione.':''}`:r.dc?`${n} danni. Tiro salvezza su Costituzione, CD ${r.dc}, per restare concentrato su ${c.conc}.`:`${n} danni subiti.`})},
   heal(){const n=amt();if(n)act(`Recuperi ${n} PF.`,(c,D)=>heal(c,D,n))},tmp(){const n=amt();if(n)act('',c=>{const o=c.hp.tmp||0;c.hp.tmp=Math.max(o,n);return o>n?`Tieni i ${o} PF temporanei che avevi: non si sommano.`:`${n} PF temporanei.`})},
   ds(v,i){act('',c=>{c.death[v]=c.death[v]===+i+1?+i:+i+1})},droll(){act('',(c,D)=>{const r=die(20);if(r===20){heal(c,D,1);return'20 naturale: torni in piedi con 1 PF!'}if(r===1)c.death.f=Math.min(3,c.death.f+2);else r>=10?c.death.s++:c.death.f++;return`Hai tirato ${r}: ${r===1?'due fallimenti':r>=10?'successo':'fallimento'}.`})},
@@ -210,7 +214,9 @@ const A={
   lognew(){mk('log',{t:Date.now(),title:'',x:''},DL.log)},log(v){open(DL.log(v))},logdel(v){rm('log',v,'Pagina strappata.')},
   color(v){C().color=+v;paint()},clsadd(){C().classes.push({id:uid(),name:'',sub:'',l:1});paint()},clsdel(v){C().classes.splice(+v,1);paint()},
   esave(v){const c=C();c.saves=c.saves.includes(v)?c.saves.filter(x=>x!==v):[...c.saves,v];save();paint()},eskill(v){const c=C(),n=c.sk[v]||0;c.sk[v]=n>=2?0:n===1?2:1;if(!c.sk[v])delete c.sk[v];save();paint()}};
-const SI=Sirene({e,I,ic,pips,stepr,fld,nf,C,DB,act,save,paint,render,toast,open,close,md,info,life,bind,by});Object.assign(A,SI.A);
+const SI=Sirene({e,I,ic,pips,stepr,fld,nf,C,DB,act,save,paint,render,toast,open,close,md,info,life,bind,by,alTavolo:id=>G.alTavolo(id)});Object.assign(A,SI.A);
+const G=Gruppo({e,DBS:()=>db,lista:()=>list,trova:id=>list.find(c=>c.id===id),salvaLista:scrivi,aggiungi(c){list.push(c);scrivi()},render,paint,toast,open,close,riga:c=>clsLine(c),aperto:()=>dlg.open?dr:null,
+  prova(c){const D=derive(c,db.sirene);SI.play(c,D);SI.bag(c,D);clsLine(c)}});Object.assign(A,G.A);
 document.addEventListener('click',x=>{const b=x.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f)f(b.dataset.v,b.dataset.i,b.dataset)});
 document.addEventListener('input',x=>{const t=x.target,b=t.dataset.b;
   if(t.id==='hpn'){hpn=t.value;return}
@@ -225,7 +231,8 @@ document.addEventListener('change',x=>{const t=x.target;if(t.dataset.a2?.startsW
   else if(t.dataset.r){const c=C(),D=derive(c,DB());for(const[i,v]of[['#e-hp',D.hpAuto+' (media)'],['#e-ac',D.acAuto+' (automatica)'],['#e-in',D.m.dex+' (automatica)']])if($(i))$(i).placeholder=v}});
 document.addEventListener('keydown',x=>{if(x.key==='Enter'&&x.target.id==='hpn')A.dmg()});
 addEventListener('popstate',route);addEventListener('hashchange',route);
-function route(){const h=location.hash.slice(1);close();if(h==='eroi'||!h)cid=null;else if(TABS.some(t=>t[0]===h)&&C())tab=h;render()}
+let daLink=0; // il link del gruppo fa scattare sia popstate sia hashchange: il secondo non deve chiudere la finestra
+function route(){if(Date.now()-daLink<300)return;const h=location.hash.slice(1);close();if(h.startsWith('gruppo=')){daLink=Date.now();history.replaceState(null,'','#eroi');cid=null;render();if(!G.daLink(h))toast('Questo link del gruppo non è completo. Chiedine un altro al Master.');return}if(h==='eroi'||!h)cid=null;else if(TABS.some(t=>t[0]===h)&&C())tab=h;render()}
 
 function demo(){const c=blank('2014');Object.assign(c,{name:'Mirella Ventombra',species:'Elfo',background:'Sapiente',align:'Neutrale buono',color:1,saves:['int','wis'],sk:{arc:1,sto:1,ind:1,per:1},lang:'Comune, elfico, draconico',prof:'Balestre leggere, bastoni ferrati, dardi, fionde, pugnali'});
   c.classes=[{id:uid(),name:'Mago',sub:'',l:5}];c.ab={str:8,dex:16,con:14,int:18,wis:12,cha:10};c.hp={max:32,cur:21,tmp:0};c.slots.used=[2,1,0,0,0,0,0,0,0];c.coin.mo=74;c.coin.ma=12;
@@ -236,5 +243,5 @@ function demo(){const c=blank('2014');Object.assign(c,{name:'Mirella Ventombra',
 (async()=>{load();const j=async y=>{const r=await fetch(`data/${y}.json`);if(!r.ok)throw Error(r.status);return r.json()};
   try{[db[2014],db[2024],db.sirene]=await Promise.all([j(2014),j(2024),j('sirene')])}catch(x){app.innerHTML='<header class="cover"><h1>Diari degli eroi</h1><p>Non riesco a caricare il grimorio. Controlla la connessione e riapri la pagina: i tuoi diari sono al sicuro.</p></header>';return}
   let h={};try{h=JSON.parse(sessionStorage.getItem('dove')||'{}')}catch{}if(list.some(c=>c.id===h.cid)&&location.hash&&location.hash!=='#eroi'){cid=h.cid;const t=location.hash.slice(1);tab=TABS.some(x=>x[0]===t)?t:'gioco'}
-  render();try{navigator.storage?.persist?.()}catch{}if('serviceWorker'in navigator&&!window.claude&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+  G.avvia();render();if(location.hash.startsWith('#gruppo='))route();try{navigator.storage?.persist?.()}catch{}if('serviceWorker'in navigator&&!window.claude&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})})();
 const mem=()=>{try{sessionStorage.setItem('dove',JSON.stringify({cid}))}catch{}};addEventListener('pagehide',mem);document.addEventListener('visibilitychange',mem);

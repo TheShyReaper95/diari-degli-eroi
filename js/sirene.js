@@ -1,12 +1,12 @@
 // Pagine e azioni di «Dopo le Sirene». Riceve gli attrezzi comuni da app.js.
 import{norm,sg,uid,die,AB,SK,derive,cur,longRest,shortRest}from'./rules.js';
 import{PX,TEN,FAT,UN,FER,ferOf,DADI,load,cap,count,spend,item,mestiere,pronto,fascia,night,sunday,wear,tire}from'./superstite.js';
-export default function(k){const{e,I,ic,pips,stepr,fld,nf,C,DB,act,save,paint,render,toast,open,close,md,info,life,bind,by}=k;
+export default function(k){const{e,I,ic,pips,stepr,fld,nf,C,DB,act,save,paint,render,toast,open,close,md,info,life,bind,by,alTavolo}=k;
 const v=n=>String(n).replace('.',',');let seg='tavolo',nt={},q='',rk='costole';
 const track=(a,vals,cur,lab,bad=()=>0,off=()=>0)=>`<div class="trk num" style="--n:${vals.length}" role="group">${vals.map(n=>`<button data-a="${a}" data-v="${n}" class="${bad(n)?'bad':''}" aria-pressed="${n===cur}" ${off(n)?'disabled':''}>${n}</button>`).join('')}</div><p class="mute small">${lab}</p>`;
 const mt=f=>f?md(f):'';
 const cards=(c,D)=>`<section><h2>Mestiere e abitudine</h2>${D.mest?`<div class="box"><h3>${e(D.mest.n)}</h3>${mt(`**+ ${D.mest.f[0]}.** ${D.mest.f[1]}\n\n**− ${D.mest.l[0]}.** ${D.mest.l[1]}`)}</div>`:'<p class="mute">Nessun mestiere: sceglilo in «Modifica scheda».</p>'}${D.abit?`<div class="box" style="margin-top:11px"><h3>${e(D.abit.n)}</h3>${mt(`**+** ${D.abit.f}\n\n**−** ${D.abit.l}`)}</div>`:''}<p class="mute small" style="margin-top:8px">Se il Limite o l’abitudine ti costa davvero qualcosa, ricevi Ispirazione Eroica.</p></section>`;
-const growth=(c,D)=>`<section><div class="row sp"><h2>Esperienza del gruppo</h2>${stepr('s_px','',c.xp||0,'PX')}</div><p class="mute">${D.lvPx>D.lv?`<b style="color:var(--teal)">Con ${c.xp} PX puoi salire al ${D.lv+1}° livello.</b>`:D.lv>=7?'Livello massimo raggiunto.':`Prossimo livello a ${PX[D.lv]} PX.`}</p></section>`;
+const growth=(c,D)=>`<section><div class="row sp"><h2>Esperienza del gruppo</h2>${alTavolo(c.id)?`<b class="num">${+c.xp||0} PX</b>`:stepr('s_px','',c.xp||0,'PX')}</div><p class="mute">${D.lvPx>D.lv?`<b style="color:var(--teal)">Con ${c.xp} PX puoi salire al ${D.lv+1}° livello.</b>`:D.lv>=7?'Livello massimo raggiunto.':`Prossimo livello a ${PX[D.lv]} PX.`}${alTavolo(c.id)?' Li segna il Master dal tavolo.':''}</p></section>`;
 
 function play(c,D){const s=c.sir,E=count(c,'E');
   return`<div class="cols"><div class="stk">${life(c,D)}
