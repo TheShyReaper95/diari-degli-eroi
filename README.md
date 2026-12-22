@@ -5,7 +5,7 @@ Schede dei personaggi come diari, per D&D 5e (2014 e 2024) e per la campagna «D
 - `js/` interfaccia, regole e lettura dei PDF.
 - `data/` testi SRD italiani (CC-BY-4.0) e materiale per i giocatori della campagna. Fonti e licenze sono elencate nell'app.
 - `js/rete.js` e `js/gruppo.js`: schede condivise con il tavolo del Master su Firebase Realtime Database. Indirizzo e codice del gruppo arrivano solo dal link del Master: non vanno mai scritti in questo repository. `rete.js` è identico a `Programma/rete.mjs` del tavolo.
-- `js/posta.js` e `js/messaggi.js`: messaggi segreti, documenti, riepiloghi, votazioni e tiri fra il Master e i giocatori. Cifrati per il singolo dispositivo (ECDH P-256 e AES-GCM); la chiave privata resta nel browser. `posta.js` è identico a `Programma/posta.mjs` del tavolo.
+- `js/posta.js` e `js/messaggi.js`: chat privata, documenti, riepiloghi, votazioni e tiri fra il Master e i giocatori. Cifrati per il singolo dispositivo (ECDH P-256 e AES-GCM); la chiave privata resta nel browser. `posta.js` è identico a `Programma/posta.mjs` del tavolo.
 - `sorgenti/tools/` gli script che generano `data/`.
 - A ogni nuova versione cambiare `V` in `sw.js`.
 
