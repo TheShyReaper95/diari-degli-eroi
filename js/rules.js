@@ -52,6 +52,10 @@ function classRes(k,ed,m){
   if(n==='Warlock')for(const[a,b]of[[11,6],[13,7],[15,8],[17,9]])if(l>=a)add('arc'+b,`Arcanum mistico (${b}°)`,1,'l');
   return r;
 }
+// PF in più salendo di un livello nella classe k: Robustezza nanica e Resilienza draconica (2024)
+const nano=c=>/^(nano|dwarf)/.test(norm(c.species))?1:0;
+export const hpLv=(c,k)=>c.ed!=='2024'?0:nano(c)+(!draco(k)||+k.l<2?0:+k.l===2?3:1);
+const draco=k=>/^(stregone|sorcerer)$/.test(norm(k.name))&&/dracon/.test(norm(k.sub));
 export function derive(c,db){
   const lv=level(c),pb=2+Math.floor((lv-1)/4),m={},ks=cls(c,db);
   for(const[a]of AB)m[a]=mod(c.ab[a]);
@@ -64,8 +68,10 @@ export function derive(c,db){
   if(arm&&arm.a.dx===0)ac=arm.a.b+(+arm.bon||0);
   if(!arm&&has('Barbarian'))ac=Math.max(ac,10+m.dex+m.con);
   if(!arm&&!sh&&has('Monk'))ac=Math.max(ac,10+m.dex+m.wis);
+  const n24=c.ed==='2024',tal=(...n)=>n24&&c.feats.some(f=>n.includes(norm(f.n)));
+  if(!arm&&n24&&ks.some(k=>k.l>=3&&draco(k)))ac=Math.max(ac,10+m.dex+m.cha);if(arm&&tal('difesa','defense'))ac++;
   if(sh)ac+=2+(+sh.bon||0);
-  let hp=0;ks.forEach((k,i)=>{hp+=k.l*(k.hd/2+1+m.con)+(i?0:k.hd/2-1)});hp=Math.max(lv,hp);
+  let hp=0;ks.forEach((k,i)=>{hp+=k.l*(k.hd/2+1+m.con)+(i?0:k.hd/2-1)});if(n24)for(const k of ks)hp+=k.l*(nano(c)+(k.l>=3&&draco(k)?1:0));hp=Math.max(lv,hp);for(const r of c.res)if(r.pb)r.max=pb;
   const auto=autoSlots(ks,c.ed),slots=nine((c.slots.max||auto).map((v,i)=>v??auto[i]));
   const wl=ks.find(k=>k.cast==='pact'),pact=wl&&wl.l?{l:Math.min(5,Math.ceil(wl.l/2)),max:st(wl.l,[1,1],[2,2],[11,3],[17,4])}:null;
   const casters=ks.filter(k=>k.cast&&k.l).map(k=>{const i=Math.min(20,k.l)-1,d=k.d,o={n:k.name,ab:k.ab,dc:8+pb+m[k.ab],atk:pb+m[k.ab]+ex,ct:d?.ct?.[i]};
@@ -73,9 +79,9 @@ export function derive(c,db){
   const kg=c.inv.reduce((a,i)=>a+(+i.kg||0)*(+i.q||0),0)+Object.values(c.coin).reduce((a,b)=>a+(+b||0),0)*.01;
   const res=[...ks.flatMap(k=>k.d?classRes(k,c.ed,m):[]).map(r=>({...r,used:Math.min(r.max,c.ru[r.k]||0)})),...c.res];
   const ft=db?ks.flatMap(k=>k.d?db.features.filter(f=>f.cl===k.d.n&&f.l<=k.l&&!f.opt&&(!f.sub||norm(f.sub)===norm(k.sub))):[]):[];
-  const atk=[...eq.filter(i=>i.w&&i.us!==0).map(i=>{const a=i.w.r?'dex':i.w.f?(m.dex>m.str?'dex':'str'):'str',b=+i.bon||0,t=m[a]+b;return{n:i.n,hit:m[a]+pb+b+ex,dmg:`${i.w.d}${t?(t<0?'-':'+')+Math.abs(t):''} ${i.w.t||''}`.trim(),x:i.w.pr,auto:1,iv:i.id}}),...c.atk];
+  const atk=[...eq.filter(i=>i.w&&i.us!==0).map(i=>{const a=i.w.r?'dex':i.w.f?(m.dex>m.str?'dex':'str'):'str',b=+i.bon||0,t=m[a]+b;return{n:i.n,hit:m[a]+pb+b+ex+(i.w.r&&tal('tiro','archery')?2:0),dmg:`${i.w.d}${t?(t<0?'-':'+')+Math.abs(t):''} ${i.w.t||''}`.trim(),x:i.w.pr,auto:1,iv:i.id}}),...c.atk];
   const spd=c.ed==='2024'?Math.max(0,(+c.speed||0)-1.5*c.exh):c.exh>=5?0:c.exh>=2?(+c.speed||0)/2:+c.speed||0;
-  const O={lv,pb,m,ks,saves,sk,ac:c.ac??ac,acAuto:ac,hpAuto:hp,hpMax:c.hp.max??hp,init:c.init??m.dex+(jack&&c.ed==='2014'?Math.floor(pb/2):0)+ex,pass:10+sk.per,slots,auto,pact,casters,kg:Math.round(kg*100)/100,cap:(+c.ab.str||10)*7.5,res,ft,atk,spd,hdice:ks.filter(k=>k.l>0).map(k=>({id:k.id,n:k.name,d:k.hd,max:+k.l,used:Math.min(+k.l,c.hd[k.id]||0)}))};
+  const O={lv,pb,m,ks,saves,sk,ac:c.ac??ac,acAuto:ac,hpAuto:hp,hpMax:c.hp.max??hp,init:c.init??m.dex+(jack&&c.ed==='2014'?Math.floor(pb/2):0)+(tal('allerta','alert')?pb:0)+ex,pass:10+sk.per,slots,auto,pact,casters,kg:Math.round(kg*100)/100,cap:(+c.ab.str||10)*7.5,res,ft,atk,spd,hdice:ks.filter(k=>k.l>0).map(k=>({id:k.id,n:k.name,d:k.hd,max:+k.l,used:Math.min(+k.l,c.hd[k.id]||0)}))};
   return c.ed==='sirene'?apply(c,O,db):O;
 }
 export const cur=(c,D)=>Math.max(0,Math.min(D.hpMax,c.hp.cur??D.hpMax));
