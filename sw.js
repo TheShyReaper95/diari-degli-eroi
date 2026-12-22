@@ -1,0 +1,6 @@
+// Tiene l'app utilizzabile senza rete. Cambiare V a ogni nuova versione.
+const V='diari-2',F=['./','index.html','style.css','js/app.js','js/rules.js','js/pdf.js','js/sirene.js','js/superstite.js','data/sirene.json','data/2014.json','data/2024.json','vendor/pdf.min.js','vendor/pdf.worker.min.js','icon.svg','icon-192.png','manifest.webmanifest','fonts/grenze-gotisch-latin-600-normal.woff2','fonts/alegreya-latin-400-normal.woff2','fonts/alegreya-latin-700-normal.woff2','fonts/alegreya-latin-400-italic.woff2','fonts/alegreya-sans-latin-400-normal.woff2','fonts/alegreya-sans-latin-400-italic.woff2','fonts/alegreya-sans-latin-500-normal.woff2','fonts/alegreya-sans-latin-700-normal.woff2','fonts/alegreya-sans-latin-800-normal.woff2'];
+addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>skipWaiting())));
+addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('diari-')&&x!==V).map(x=>caches.delete(x)))).then(()=>clients.claim())));
+addEventListener('fetch',e=>{if(e.request.method!=='GET'||!e.request.url.startsWith(registration.scope))return;
+  e.respondWith(fetch(e.request).then(r=>{if(r.ok){const x=r.clone();caches.open(V).then(c=>c.put(e.request,x))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))))});
