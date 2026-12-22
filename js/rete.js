@@ -1,7 +1,7 @@
 // Schede condivise del gruppo su Firebase Realtime Database (solo REST, nessuna libreria).
 // Lo stesso file gira nel sito (js/rete.js) e nel tavolo del Master (Programma/rete.mjs): tenerli identici.
 //
-// Sull'archivio: gruppi/<codice>/pg/<id scheda>/<campo> = testo JSON del campo.
+// Sull'archivio: gruppi/<codice>/pg/<id scheda>/<campo> = testo JSON del campo. Il posto vero è la stanza della scheda: traduce stanze.js.
 // Ogni campo viaggia da solo, così chi cambia i PF non tocca lo zaino di un altro.
 // `base` è l'ultimo valore visto sull'archivio: un campo diverso dalla base è una modifica da mandare,
 // anche se è stata fatta senza rete o prima di riaprire il programma.
@@ -44,7 +44,7 @@ export function leggiLink(t){const m=String(t).match(/#gruppo=([^~\s]+)~([A-Za-z
 //      metti(id,campi) applica · via(id) la scheda non è più nel gruppo · cambia() stato o elenco cambiati · salva() la base è cambiata
 export class Rete{
   constructor(opt){Object.assign(this,{attesa:700,fetch:(...a)=>fetch(...a),Eventi:globalThis.EventSource,...opt});
-    this.radice=`${this.db}/gruppi/${this.code}/pg`;this.la={};this.volo={};this.stato='attesa';this.pronta=false;this.prove=0;this.ferma=false}
+    this.radice=`${this.db}/gruppi/${this.code}/pg`;this.la={};this.volo={};this.parte={};this.stato='attesa';this.pronta=false;this.prove=0;this.ferma=false}
   apri(){if(this.ferma)return;clearTimeout(this.tR);this.es?.close();const es=this.es=new this.Eventi(this.radice+'.json');
     const su=f=>x=>{if(es!==this.es)return;let d=null;try{d=JSON.parse(x.data)}catch{}f(d)};
     es.addEventListener('put',su(d=>d&&this.arrivo(d.path,d.data,false)));es.addEventListener('patch',su(d=>d&&this.arrivo(d.path,d.data,true)));
@@ -86,13 +86,15 @@ export class Rete{
   tocca(){clearTimeout(this.tM);this.tM=setTimeout(()=>this.manda(),this.attesa)}
   async manda(){if(!this.pronta||this.ferma)return;clearTimeout(this.tM);
     await Promise.all(Object.keys(this.base).map(async id=>{const o=this.diverse(id),ks=Object.keys(o);if(!ks.length)return;
+      // una spedizione alla volta per scheda: due insieme potrebbero arrivare in ordine scambiato
+      if(this.parte[id]){this.parte[id]=2;return}this.parte[id]=1;
       const giri={};for(const f of ks)giri[f]=this.volo[id+'/'+f]={v:o[f]};
       let ok=false;try{const r=await this.fetch(`${this.radice}/${id}.json?print=silent`,{method:'PATCH',body:JSON.stringify(o)});ok=r.ok;if(r.status===401||r.status===403)this.segna('negato')}catch{}
       for(const f of ks){const k=id+'/'+f,w=this.volo[k];if(w!==giri[f])continue;
         if(!ok)delete this.volo[k];else{w.ok=1;
           // l'eco di solito arriva dal canale; se il valore era già quello, Firebase non la manda
           setTimeout(()=>{if(this.volo[k]===w){delete this.volo[k];if(this.base[id]&&this.la[id]?.[f]!==undefined)this.riceve(id,{[f]:this.la[id][f]},false)}},4000)}}
-      if(!ok)this.cade();this.cambia?.()}))}
+      const altre=this.parte[id]===2;delete this.parte[id];if(!ok)this.cade();else if(altre)this.manda();this.cambia?.()}))}
   // mette una scheda di qui nel gruppo, o ne collega una che c'è già (campi = com'è adesso sull'archivio)
   async pubblica(id,campi){const r=await this.fetch(`${this.radice}/${id}.json?print=silent`,{method:'PUT',body:JSON.stringify(campi)});if(!r.ok)throw Error(r.status);
     this.base[id]={...campi};this.la[id]={...campi};this.salva?.();this.cambia?.()}
