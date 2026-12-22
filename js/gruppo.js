@@ -4,7 +4,7 @@ import{blank,repair,derive}from'./rules.js';
 import{FER,UN}from'./superstite.js';
 import Messaggi from'./messaggi.js';
 const KEY='diari.gruppo',TESTI=new Set(['n','x','note','title','name','player','species','background','align','prof','lang','conc','traits','ideals','bonds','flaws','look','story','allies','notes','eta','job','obj','perso','d','t','pr','hit','dmg','pic']);
-export default function(k){const{e,I,ic,DBS,lista,trova,salvaLista,aggiungi,render,paint,toast,open,close,prova,riga,aperto}=k;
+export default function(k){const{e,I,ic,DBS,lista,trova,salvaLista,aggiungi,render,paint,toast,untoast,open,close,prova,riga,aperto}=k;
 let g=null,rete=null,link=null;
 try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&leggiLink(scriviLink('',x)))g={db:x.db,code:x.code,base:x.base||{}}}catch{}
 const scrivi=()=>{try{g?localStorage.setItem(KEY,JSON.stringify(g)):localStorage.removeItem(KEY)}catch{}};
@@ -39,7 +39,7 @@ const fuori=()=>g&&!lista().some(c=>dentro(c.id));
 const nome=o=>leggi(o?.name)||'Senza nome',dentro=id=>!!g?.base[id],alTavolo=id=>dentro(id)&&rete?.la[id]?.tavolo==='1';
 // una pagina di diario scritta dal Master; arriva una volta sola anche se la scheda è su più dispositivi
 function pagina(id,p){const c=trova(id);if(!c||c.log.some(l=>l.id===p.id))return;c.log.push(p);salvaLista();rete?.tocca()}
-const M=Messaggi({e,I,ic,lista,trova,dentro,collegata:alTavolo,pagina,toast,open,close,paint,mostra});
+const M=Messaggi({e,I,ic,lista,trova,dentro,collegata:alTavolo,pagina,toast,untoast,open,close,paint,mostra});
 function dlgGruppo(){
   if(!g)return['Gruppo','<p>Non sei in un gruppo. Apri il link che ti manda il Master.</p>'];
   const mie=lista().filter(c=>c.ed==='sirene'),altre=rete.pronta?Object.entries(rete.la).filter(([id,o])=>o&&o.name&&!trova(id)):[];
@@ -47,7 +47,7 @@ function dlgGruppo(){
   ${fuori()&&rete.stato!=='negato'?`<div class="warn"><b>Il Master non ti vede ancora.</b><br>${mie.length?'Premi «Condividi» accanto al tuo personaggio.':'Qui non c’è una scheda di «Dopo le Sirene»: creane una, poi condividila. Se l’hai fatta su un altro dispositivo o in un altro browser, apri il link lì.'}</div>`:''}
   <section><h2>Le tue schede</h2><p class="mute small">Quelle condivise si aggiornano da sole insieme al tavolo del Master.</p>${mie.map(c=>`<div class="li"><div class="g"><b>${e(c.name||'Senza nome')}</b><small>${dentro(c.id)?rete.la[c.id]?.tavolo==='1'?'Condivisa e collegata al tavolo':'Condivisa. Il Master deve ancora collegarla':e(riga(c))}</small></div>${dentro(c.id)?`<button class="b s" data-a="g_togli" data-v="${c.id}">Togli</button>`:`<button class="b s p" data-a="g_metti" data-v="${c.id}" ${rete.pronta?'':'disabled'}>Condividi</button>`}</div>`).join('')||'<p style="margin:10px 0">Non hai ancora una scheda di «Dopo le Sirene» su questo dispositivo.</p>'}${lista().some(c=>c.ed!=='sirene')?'<p class="mute small">Le schede di D&amp;D 2014 e 2024 non si possono condividere: il tavolo del Master legge solo quelle di «Dopo le Sirene».</p>':''}<button class="b s" style="margin-top:10px" data-a="new">Nuova scheda</button></section>
   ${altre.length?`<section><h2>Già nel gruppo</h2><p class="mute small">Aprine una solo se è la tua, per esempio se l’hai creata su un altro dispositivo.</p>${altre.map(([id,o])=>`<div class="li"><div class="g"><b>${e(nome(o))}</b><small>${e(leggi(o.player)||'')}</small></div><button class="b s" data-a="g_apri" data-v="${id}">È la mia</button></div>`).join('')}</section>`:''}
-  <p class="mute small">Chi ha il link del gruppo può leggere e cambiare tutta la scheda condivisa, diario compreso. Non girarlo ad altri. La chat con il Master e i documenti trovati invece li legge solo chi li riceve.</p>
+  <p class="mute small">Chi ha il link del gruppo può leggere e cambiare tutta la scheda condivisa, diario compreso. Non girarlo ad altri. La chat con il Master, i documenti, il tuo segreto, i riassunti e gli appunti «Solo per te» restano invece tuoi.</p>
   ${M.impostazioni()}
   <button class="b r" data-a="g_lascia">Lascia il gruppo</button></div>`]}
 const entra=()=>['Entrare nel gruppo?',`<div class="stk" style="gap:12px"><p>Il link porta al gruppo di «Dopo le Sirene» del tuo Master. Poi scegli tu quale scheda condividere.</p>${g?'<p class="warn">Sei già in un altro gruppo: lo lasci, e le schede restano su questo dispositivo.</p>':''}<button class="b p" data-a="g_entra">Entra</button><button class="b" data-a="close">Non ora</button></div>`];
@@ -59,7 +59,7 @@ const A={
   g_apri(id){const o=rete?.la[id];if(!o||trova(id))return;try{const c=blank('sirene');c.id=id;aggiungi(sani(c,o));rete.collega(id);M.cambiato();toast(`${nome(o)} è anche su questo dispositivo.`)}catch(x){console.error(x);toast('Questa scheda è incompleta: chiedi a chi l’ha condivisa di rimandarla.')}mostra()},
   g_lascia(){rete?.chiudi();rete=null;g=null;M.accendi(null);scrivi();close();render();toast('Hai lasciato il gruppo. Le schede restano qui, ma non si aggiornano più.')}};
 Object.assign(A,M.A);
-return{A,dentro,alTavolo,tiro:M.tiro,posta:id=>M.striscia(id)+(g&&!dentro(id)?`<button class="note row posta" data-a="g_apri_dlg"><span class="g"><b>Questa scheda non è condivisa</b><br><span class="small">Il Master e il gruppo non la vedono.</span></span><b>Condividi</b></button>`:''),messaggi:M.elenco,chat:M.tasto,
+return{A,dentro,alTavolo,tiro:M.tiro,posta:id=>M.striscia(id)+(g&&!dentro(id)?`<button class="note row posta" data-a="g_apri_dlg"><span class="g"><b>Questa scheda non è condivisa</b><br><span class="small">Il Master e il gruppo non la vedono.</span></span><b>Condividi</b></button>`:''),messaggi:M.elenco,soloTu:M.soloTu,sessioni:M.sessioni,privati:M.privati,chat:M.tasto,
   tocca(){rete?.tocca()},via(id){if(dentro(id))rete?.scollega(id)},
   segno:id=>dentro(id)?rete?.stato==='collegato'?' · condivisa':' · condivisa, non in linea':'',
   striscia:()=>g?`${M.striscia()}<button class="note row" style="width:100%;text-align:left;margin-bottom:22px" data-a="g_apri_dlg"><span class="g"><b>${fuori()?'Il Master non ti vede ancora':'Il gruppo'}</b><br><span class="small">${fuori()?'Sei nel gruppo, ma non hai condiviso nessuna scheda. Tocca qui.':stato()}</span></span><b>Apri</b></button>`:'',
