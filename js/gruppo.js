@@ -2,7 +2,7 @@
 // Un dispositivo che non ha la chiave della stanza la chiede al tavolo: subito se il Master lo conosce già, altrimenti con il suo ok.
 import{Rete,smonta,monta,leggi,leggiLink,scriviLink,ID}from'./rete.js';
 import{blank,repair,derive}from'./rules.js';
-import{FER,UN}from'./superstite.js';
+import{fasce,FER,UN}from'./superstite.js';
 import Messaggi from'./messaggi.js';
 import{Stanze,SEGRETO,bussa,risposta}from'./stanze.js';
 import{nuovoId,PUB}from'./posta.js';
@@ -43,7 +43,7 @@ async function entraNelGruppo(){clearTimeout(tR);const mio=g;if(!g)return;const 
   if(!hub){hub=new Stanze({db:g.db,code:g.code,mappa:g.stanze,salva:scrivi,tavola:t,
       spostata(id){if(g.base[id]){g.attesa[id]=g.base[id];rete.scollega(id)}delete rete.la[id];scrivi();mostra();prove=0;entraNelGruppo()}});aspetta='';
     rete=new Rete({...hub.opz(),db:g.db,code:g.code,base:g.base,prendi:id=>{const c=trova(id);return c?campi(c):null},
-      metti(id,f){const c=trova(id);if(!c)return;try{Object.assign(c,sani(c,f))}catch(x){console.error('Scheda ricevuta non valida',x);return}salvaLista();mostra()},
+      metti(id,f){const c=trova(id);if(!c)return;const prima=c.sir?.fas||0;try{Object.assign(c,sani(c,f));if('sir-fas'in f&&rete.la[id]?.orologio==='1')fasce(c,prima)}catch(x){console.error('Scheda ricevuta non valida',x);return}salvaLista();mostra()},
       via(id){const c=trova(id);if(c)toast(`${c.name||'La scheda'} non è più nel gruppo. Il diario resta qui.`)},
       cambia:mostra,salva:scrivi});rete.apri();M.accendi(g,hub.opz());hub.apri();mostra()}
   if(!t){clearTimeout(tR);tR=setTimeout(entraNelGruppo,5000);return}
@@ -78,7 +78,9 @@ const inAttesa=()=>Object.keys(g?.attesa||{}).length;
 const stato=()=>!g?'':!rete?{rete:'Senza rete. Le modifiche restano qui e partono appena torni in linea.',tavolo:'Aspetto il Master: ci si collega appena apre il suo tavolo.',negato:'Il gruppo non risponde a questo link. Chiedi al Master quello nuovo.'}[aspetta]||'Mi collego…':rete.stato==='collegato'&&inAttesa()?'Aspetto il tavolo del Master per ricollegare la tua scheda. Quello che scrivi resta qui.':{collegato:rete.sospese()?'Sto mandando le modifiche…':'Collegato, tutto aggiornato.',attesa:'Mi collego…',offline:'Senza rete. Le modifiche restano qui e partono appena torni in linea.',negato:'Il gruppo non risponde più a questo link. Chiedi al Master quello nuovo.'}[rete.stato];
 // Entrare nel gruppo non basta: finché non si condivide una scheda, il Master non vede nessuno. Va detto dove si guarda.
 const fuori=()=>g&&!lista().some(c=>dentro(c.id));
-const nome=o=>leggi(o?.name)||'Senza nome',dentro=id=>!!(g?.base[id]||g?.attesa[id]),alTavolo=id=>dentro(id)&&rete?.la[id]?.tavolo==='1';
+const nome=o=>leggi(o?.name)||'Senza nome',dentro=id=>!!(g?.base[id]||g?.attesa[id]),alTavolo=id=>dentro(id)&&rete?.la[id]?.tavolo==='1',
+  // il tavolo nuovo segna lui la fascia (campo sir-fas): qui non si passa più a mano
+  orologio=id=>alTavolo(id)&&rete.la[id].orologio==='1';
 // una pagina di diario scritta dal Master; arriva una volta sola anche se la scheda è su più dispositivi
 function pagina(id,p){const c=trova(id);if(!c||c.log.some(l=>l.id===p.id))return;c.log.push(p);salvaLista();rete?.tocca()}
 const M=Messaggi({e,I,ic,lista,trova,dentro,collegata:alTavolo,pagina,toast,untoast,open,close,paint,mostra,riprovaGruppo:()=>riprova()});
@@ -102,7 +104,7 @@ const A={
   g_nonchiede(){const a=g?.chiede;if(typeof a==='string')chiama('arrivi/'+a,{method:'DELETE'}).catch(()=>{});if(g)g.chiede=null;scrivi();paint()},
   g_lascia(){tieni();g=null;accendi();scrivi();close();render();toast('Hai lasciato il gruppo. Le schede restano qui, ma non si aggiornano più.')}};
 Object.assign(A,M.A);
-return{A,dentro,alTavolo,inGruppo:()=>!!g,tiro:M.tiro,posta:id=>M.striscia(id)+(g&&!dentro(id)?`<button class="note row posta" data-a="g_apri_dlg"><span class="g"><b>Questa scheda non è condivisa</b><br><span class="small">Il Master non la vede.</span></span><b>Condividi</b></button>`:''),messaggi:M.elenco,soloTu:M.soloTu,sessioni:M.sessioni,privati:M.privati,chat:M.tasto,
+return{A,dentro,alTavolo,orologio,inGruppo:()=>!!g,tiro:M.tiro,posta:id=>M.striscia(id)+(g&&!dentro(id)?`<button class="note row posta" data-a="g_apri_dlg"><span class="g"><b>Questa scheda non è condivisa</b><br><span class="small">Il Master non la vede.</span></span><b>Condividi</b></button>`:''),messaggi:M.elenco,soloTu:M.soloTu,sessioni:M.sessioni,privati:M.privati,chat:M.tasto,
   tocca(){rete?.tocca()},via(id){if(g?.attesa[id]){delete g.attesa[id];scrivi()}else if(dentro(id))rete?.scollega(id)},
   segno:id=>dentro(id)?rete?.stato==='collegato'?' · condivisa':' · condivisa, non in linea':'',
   striscia:()=>g?`${M.striscia()}<button class="note row" style="width:100%;text-align:left;margin-bottom:22px" data-a="g_apri_dlg"><span class="g"><b>${fuori()?'Il Master non ti vede ancora':'Il gruppo'}</b><br><span class="small">${fuori()?'Sei nel gruppo, ma non hai condiviso nessuna scheda. Tocca qui.':stato()}</span></span><b>Apri</b></button>`:'',

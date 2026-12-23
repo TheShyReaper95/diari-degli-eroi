@@ -53,6 +53,9 @@ export function apply(c,D,db){const s=c.sir,m=db?.mest.find(x=>x.id===s.m),a=db?
   return Object.assign(D,{dis,ef,load:L,cap:cap(c),mest:m,abit:a,lvPx:pxLevel(c.xp)})}
 
 export function tire(c,n=1){const s=c.sir;s.fat=Math.max(0,s.fat+n);if(s.fat>=4){s.fat=3;c.exh=Math.min(6,c.exh+1);return true}return false}
+// Fasce contate dal tavolo: la luce si consuma, la Fatica la segna il Master.
+export const FASCE=['Mattina 1/4','Mezzogiorno 2/4','Pomeriggio 3/4','Sera 4/4','Notte'];
+export function fasce(c,prima){const s=c.sir,n=s.fas-prima;if(!n)return;if(c.ru.sfumatore)c.ru.sfumatore=0;s.luce=s.fas?Math.max(0,s.luce-Math.max(0,n)):0}
 export function fascia(c){const s=c.sir,o=[];s.fas++;if(c.ru.sfumatore)c.ru.sfumatore=0;if(s.luce>0&&!--s.luce)o.push('La luce si spegne.');
   if(s.fas>3)o.push(tire(c)?'Collasso: +1 Indebolimento, Fatica 3.':'Fatica +1.');return o}
 // o: {dove:'rif'|'gua'|'fuo'|'sve', a/c:'rif'|'car'|'no'|'str', cal:'si'|'no'}
@@ -66,6 +69,7 @@ export function night(c,D,o,rest){const s=c.sir,t=[];for(const[k,u]of[['a','A'],
   if(s.esp===1||s.esp===2){todo.push(`TS Cos CD 11 per l’Esposizione, ${s.esp===1?'prima':'seconda'} notte`);s.esp++}
   if(o.cal==='no')todo.push('TS Cos contro il freddo: CD 10 a novembre e dicembre, 13 a gennaio e febbraio, 15 nella settimana del gelo');
   return{t:t.join(', ')+'.',todo}}
-export function sunday(c,calm){const s=c.sir,o=[];if(!s.ten){s.tmax=Math.max(1,s.tmax-1);s.ten=Math.min(2,s.tmax);o.push(`Torni in scena con Tenuta ${s.ten}, massimo ${s.tmax}`)}else if(calm&&s.ten<s.tmax){s.ten++;o.push('Tenuta +1')}
+// ferite: la Tenuta l'ha già segnata il Master dal tavolo
+export function sunday(c,calm,ferite){const s=c.sir,o=[];if(ferite);else if(!s.ten){s.tmax=Math.max(1,s.tmax-1);s.ten=Math.min(2,s.tmax);o.push(`Torni in scena con Tenuta ${s.ten}, massimo ${s.tmax}`)}else if(calm&&s.ten<s.tmax){s.ten++;o.push('Tenuta +1')}
   for(const f of s.fer)if(f.w>0&&!--f.w)f.ok=1;const g=s.fer.filter(f=>f.ok);s.fer=s.fer.filter(f=>!f.ok);if(g.length)o.push('guarisci: '+g.map(f=>FER[f.k][0].toLowerCase()).join(', '));return o.join(', ')}
 export function wear(i,r){const k=DADI.indexOf(+i.us);if(r>2||k<0||k>4)return false;i.us=DADI[k+1];return true}
