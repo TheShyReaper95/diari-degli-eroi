@@ -102,7 +102,7 @@ const A={
   g_nonchiede(){const a=g?.chiede;if(typeof a==='string')chiama('arrivi/'+a,{method:'DELETE'}).catch(()=>{});if(g)g.chiede=null;scrivi();paint()},
   g_lascia(){tieni();g=null;accendi();scrivi();close();render();toast('Hai lasciato il gruppo. Le schede restano qui, ma non si aggiornano più.')}};
 Object.assign(A,M.A);
-return{A,dentro,alTavolo,tiro:M.tiro,posta:id=>M.striscia(id)+(g&&!dentro(id)?`<button class="note row posta" data-a="g_apri_dlg"><span class="g"><b>Questa scheda non è condivisa</b><br><span class="small">Il Master non la vede.</span></span><b>Condividi</b></button>`:''),messaggi:M.elenco,soloTu:M.soloTu,sessioni:M.sessioni,privati:M.privati,chat:M.tasto,
+return{A,dentro,alTavolo,inGruppo:()=>!!g,tiro:M.tiro,posta:id=>M.striscia(id)+(g&&!dentro(id)?`<button class="note row posta" data-a="g_apri_dlg"><span class="g"><b>Questa scheda non è condivisa</b><br><span class="small">Il Master non la vede.</span></span><b>Condividi</b></button>`:''),messaggi:M.elenco,soloTu:M.soloTu,sessioni:M.sessioni,privati:M.privati,chat:M.tasto,
   tocca(){rete?.tocca()},via(id){if(g?.attesa[id]){delete g.attesa[id];scrivi()}else if(dentro(id))rete?.scollega(id)},
   segno:id=>dentro(id)?rete?.stato==='collegato'?' · condivisa':' · condivisa, non in linea':'',
   striscia:()=>g?`${M.striscia()}<button class="note row" style="width:100%;text-align:left;margin-bottom:22px" data-a="g_apri_dlg"><span class="g"><b>${fuori()?'Il Master non ti vede ancora':'Il gruppo'}</b><br><span class="small">${fuori()?'Sei nel gruppo, ma non hai condiviso nessuna scheda. Tocca qui.':stato()}</span></span><b>Apri</b></button>`:'',
