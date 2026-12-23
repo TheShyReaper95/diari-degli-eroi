@@ -224,7 +224,7 @@ const A={
   lognew(){mk('log',{t:Date.now(),title:'',x:''},DL.log)},log(v){open(DL.log(v))},logdel(v){rm('log',v,'Pagina strappata.')},
   color(v){C().color=+v;paint()},clsadd(){C().classes.push({id:uid(),name:'',sub:'',l:1});paint()},clsdel(v){C().classes.splice(+v,1);paint()},
   esave(v){const c=C();c.saves=c.saves.includes(v)?c.saves.filter(x=>x!==v):[...c.saves,v];save();paint()},eskill(v){const c=C(),n=c.sk[v]||0;c.sk[v]=n>=2?0:n===1?2:1;if(!c.sk[v])delete c.sk[v];save();paint()}};
-const SI=Sirene({e,I,ic,pips,stepr,fld,nf,C,DB,act,save,paint,render,toast,open,close,md,info,life,bind,by,alTavolo:id=>G.alTavolo(id)});Object.assign(A,SI.A);
+const SI=Sirene({e,I,ic,pips,stepr,fld,nf,C,DB,act,save,paint,render,toast,open,close,md,info,life,bind,by,alTavolo:id=>G.alTavolo(id),orologio:id=>G.orologio(id)});Object.assign(A,SI.A);
 const G=Gruppo({e,I,ic,DBS:()=>db,lista:()=>list,trova:id=>list.find(c=>c.id===id),salvaLista:scrivi,aggiungi(c){list.push(c);scrivi()},render,paint,toast,untoast,open,close,riga:c=>clsLine(c),aperto:()=>dlg.open?dr:null,
   prova(c){const D=derive(c,db.sirene);SI.play(c,D);SI.bag(c,D);clsLine(c)}});Object.assign(A,G.A);
 const CR=Crea({e,I,ic,DB24:()=>db[2024],paint,toast,open,md,add(c){close();list.push(c);cid=c.id;save();go('scheda');toast(`Il diario di ${c.name||'un nuovo eroe'} è pronto.`)}});Object.assign(A,CR.A);
