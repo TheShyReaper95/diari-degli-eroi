@@ -34,7 +34,8 @@ async function unGiro(){const p=posta,cod=gruppo;if(!p?.pronta)return;const vecc
     for(const m of Object.keys(giu).sort()){const r=giu[m]?.r,b=giu[m]?.per?.[io.id],ho=box[m];if(!IDP.test(m)||!b||!Number.isInteger(r)||ho?.r>=r||uditi.has(id+m))continue;
       const o=q.tav&&valido(await apri(io,q.tav,b,doveGiu(id,m,r,io.id)));if(p!==posta)return;if(!o)continue;
       if(o.k==='suono'){uditi.add(id+m);if(!vecchi)senti(id,m,o.s);continue}
-      box[m]={...o,r,t:Date.now(),...(ho?.mio!==undefined&&{mio:ho.mio}),...(ho?.detto&&{detto:1}),...(ho?.letto&&!(o.k==='voto'&&o.fine)&&!(SUO(o)&&o.x!==ho.x)&&{letto:1})};if(o.k==='mio')box[m].letto=1;else if(!ho||!box[m].letto)nuovi.push([id,m]);
+      // su un dispositivo nuovo la chat arriva tutta insieme: conta quando è stata scritta, non quando arriva
+      box[m]={...o,r,t:ho?.t||(o.di||vecchi)&&quando(o.di||m)||Date.now(),...(ho?.mio!==undefined&&{mio:ho.mio}),...(ho?.detto&&{detto:1}),...(ho?.letto&&!(o.k==='voto'&&o.fine)&&!(SUO(o)&&o.x!==ho.x)&&{letto:1})};if(o.k==='mio')box[m].letto=1;else if(!ho||!box[m].letto)nuovi.push([id,m]);
       if(o.k==='recap')pagina(id,{id:'r'+m,t:quando(m)||Date.now(),title:o.n,x:o.x})}
     const gruppi=[[],[],[],[]];for(const m of Object.keys(box).sort())gruppi[SUO(box[m])?3:!INCHAT(box[m])?0:box[m].r?1:2].push(m);
     gruppi.forEach((l,i)=>{for(const m of l.slice(0,-[TIENI,TIENICHAT,TIENICHAT,TIENISUOI][i]))delete box[m]})}

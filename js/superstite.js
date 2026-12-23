@@ -3,7 +3,7 @@ const md=v=>Math.floor(((+v||10)-10)/2),nid=()=>Math.random().toString(36).slice
 export const PX=[0,2,4,7,10,14,19];
 export const pxLevel=x=>PX.filter(v=>(+x||0)>=v).length;
 export const TEN=['Crollo','Al limite','Scosso','Scosso','Teso','Teso','Lucido'],FAT=['Riposato','','Stanco','Sfinito','Collasso'];
-export const UN={A:'Acqua',C:'Cibo',P:'Parti',M:'Medicine',E:'Energia'};
+export const UN={A:'Acqua',C:'Cibo',P:'Parti',M:'Cura',E:'Energia'};
 export const FER={costole:['Costole','Svantaggio a For e Atletica',2],taglio:['Taglio','1 M entro 3 giorni',0],caviglia:['Caviglia','−3 m di Velocità',2],mano:['Mano','Svantaggio agli attacchi',3],commozione:['Commozione','Svantaggio a Int e Sag',1],cicatrice:['Cicatrice','Resta, e si vede',0],perdita:['Perdita permanente','Ispirazione a ogni sessione',0]};
 export const ferOf=r=>['costole','costole','taglio','caviglia','mano','commozione','cicatrice','perdita'][r-1];
 export const DADI=[12,10,8,6,4,0];
